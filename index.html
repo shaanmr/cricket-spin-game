@@ -1,0 +1,1015 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Cricket Blitz (Modern Scoreboard)</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            touch-action: manipulation;
+            background-image: url('cartoon-character-playing-cricket-game-field.jpg');
+            background-size: cover;
+            background-position: center;
+            background-repeat: no-repeat;
+            background-attachment: fixed;
+        }
+
+        .ui-container {
+            background-color: rgba(0, 0, 0, 0.75);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.5);
+        }
+        
+        @keyframes shake {
+            0% { transform: translate(1px, 1px) rotate(0deg); } 10% { transform: translate(-1px, -2px) rotate(-1deg); }
+            20% { transform: translate(-3px, 0px) rotate(1deg); } 30% { transform: translate(3px, 2px) rotate(0deg); }
+            40% { transform: translate(1px, -1px) rotate(1deg); } 50% { transform: translate(-1px, 2px) rotate(-1deg); }
+            60% { transform: translate(-3px, 1px) rotate(0deg); } 70% { transform: translate(3px, 1px) rotate(-1deg); }
+            80% { transform: translate(-1px, -1px) rotate(1deg); } 90% { transform: translate(1px, 2px) rotate(0deg); }
+            100% { transform: translate(1px, -2px) rotate(-1deg); }
+        }
+        .shake-anim { animation: shake 0.5s; }
+
+        @keyframes pulse-boundary {
+            0% { transform: scale(1.1); }
+            50% { transform: scale(1.3); }
+            100% { transform: scale(1.1); }
+        }
+        .pulse-boundary-anim { animation: pulse-boundary 0.7s; }
+
+        @keyframes pulse-score {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.05); }
+            100% { transform: scale(1); }
+        }
+        .pulse-score-anim { animation: pulse-score 0.3s; }
+
+        #commentaryBox::-webkit-scrollbar { width: 4px; }
+        #commentaryBox::-webkit-scrollbar-track { background: rgba(255,255,255,0.05); border-radius: 10px; }
+        #commentaryBox::-webkit-scrollbar-thumb { background: #10B981; border-radius: 10px; }
+        #commentaryBox::-webkit-scrollbar-thumb:hover { background: #059669; }
+
+        input[type=range] {
+            -webkit-appearance: none;
+            width: 100%;
+            background: transparent;
+        }
+        input[type=range]:focus {
+            outline: none;
+        }
+        input[type=range]::-webkit-slider-runnable-track {
+            width: 100%;
+            height: 8px;
+            cursor: pointer;
+            background: rgba(255, 255, 255, 0.2);
+            border-radius: 5px;
+        }
+        input[type=range]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            height: 24px;
+            width: 24px;
+            border-radius: 50%;
+            background: #3b82f6;
+            cursor: pointer;
+            margin-top: -8px;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.5);
+            border: 2px solid white;
+        }
+    </style>
+</head>
+<body class="text-white flex items-center justify-center min-h-screen p-4 overflow-x-hidden">
+
+    <div class="w-full max-w-md md:max-w-xl lg:max-w-2xl mx-auto transition-all duration-300">
+        
+        <!-- Home Screen -->
+        <div id="homeScreen" class="ui-container p-8 md:p-10 rounded-3xl text-center flex flex-col items-center justify-center min-h-[50vh]">
+            <h1 class="text-5xl md:text-6xl font-black text-transparent bg-clip-text bg-gradient-to-r from-green-400 to-blue-500 mb-6 drop-shadow-sm">Cricket Blitz</h1>
+            <p class="text-lg md:text-xl text-gray-200 mb-10 max-w-xs mx-auto leading-relaxed">Spin to score, chase the target, and lead your team to victory!</p>
+            <button id="startGameButton" class="w-full md:w-auto min-w-[200px] bg-gradient-to-r from-green-500 to-emerald-600 hover:from-green-400 hover:to-emerald-500 text-white font-bold py-4 px-8 rounded-xl text-xl shadow-lg transform transition hover:scale-105 active:scale-95">
+                Start Game
+            </button>
+        </div>
+
+        <!-- Setup Modal -->
+        <div id="setupModal" class="ui-container p-6 md:p-8 rounded-2xl hidden">
+            <h1 class="text-2xl md:text-3xl font-bold text-center text-white mb-6">Game Setup</h1>
+            <div class="space-y-6">
+                <!-- Game Mode -->
+                <div>
+                    <label class="block text-sm font-medium text-gray-300 mb-2 uppercase tracking-wider">Game Mode</label>
+                    <div class="grid grid-cols-2 gap-3">
+                        <button data-mode="pvp" class="game-mode-btn setting-btn bg-white/10 hover:bg-white/20 text-gray-200 p-4 rounded-xl font-bold transition border border-white/10">PvP</button>
+                        <button data-mode="vsAI" class="game-mode-btn setting-btn bg-white/10 hover:bg-white/20 text-gray-200 p-4 rounded-xl font-bold transition border border-white/10">vs AI</button>
+                    </div>
+                </div>
+                
+                <!-- Player Name Inputs -->
+                <div id="playerNameInputs" class="space-y-4 hidden animate-fade-in">
+                    <div>
+                        <label id="player1NameLabel" for="player1NameInput" class="block text-sm font-medium text-gray-300 mb-1">Player 1</label>
+                        <input type="text" id="player1NameInput" class="w-full p-3 bg-black/30 border border-white/20 rounded-xl text-white placeholder-gray-500 focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none transition" placeholder="Enter name">
+                    </div>
+                    <div>
+                        <label id="player2NameLabel" for="player2NameInput" class="block text-sm font-medium text-gray-300 mb-1">Player 2</label>
+                        <input type="text" id="player2NameInput" class="w-full p-3 bg-black/30 border border-white/20 rounded-xl text-white placeholder-gray-500 focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none transition" placeholder="Enter name">
+                    </div>
+                </div>
+
+                <!-- Overs -->
+                <div>
+                    <label class="block text-sm font-medium text-gray-300 mb-2 uppercase tracking-wider">Overs</label>
+                    <div class="grid grid-cols-5 gap-2">
+                        <button data-overs="2" class="overs-btn setting-btn bg-white/10 hover:bg-white/20 text-white py-2 rounded-lg font-semibold transition border border-white/5">2</button>
+                        <button data-overs="3" class="overs-btn setting-btn bg-white/10 hover:bg-white/20 text-white py-2 rounded-lg font-semibold transition border border-white/5">3</button>
+                        <button data-overs="4" class="overs-btn setting-btn bg-white/10 hover:bg-white/20 text-white py-2 rounded-lg font-semibold transition border border-white/5">4</button>
+                        <button data-overs="5" class="overs-btn setting-btn bg-white/10 hover:bg-white/20 text-white py-2 rounded-lg font-semibold transition border border-white/5">5</button>
+                        <button data-overs="6" class="overs-btn setting-btn bg-white/10 hover:bg-white/20 text-white py-2 rounded-lg font-semibold transition border border-white/5">6</button>
+                        <button data-overs="7" class="overs-btn setting-btn bg-white/10 hover:bg-white/20 text-white py-2 rounded-lg font-semibold transition border border-white/5">7</button>
+                        <button data-overs="8" class="overs-btn setting-btn bg-white/10 hover:bg-white/20 text-white py-2 rounded-lg font-semibold transition border border-white/5">8</button>
+                        <button data-overs="9" class="overs-btn setting-btn bg-white/10 hover:bg-white/20 text-white py-2 rounded-lg font-semibold transition border border-white/5">9</button>
+                        <button data-overs="10" class="overs-btn setting-btn bg-white/10 hover:bg-white/20 text-white py-2 rounded-lg font-semibold transition border border-white/5">10</button>
+                    </div>
+                </div>
+                
+                <!-- Wickets Slider -->
+                <div>
+                    <label for="wicketsSlider" class="flex justify-between text-sm font-medium text-gray-300 mb-4 uppercase tracking-wider">
+                        <span>Wickets</span>
+                        <span id="wicketsValue" class="text-blue-400 font-bold text-lg">5</span>
+                    </label>
+                    <div class="px-1">
+                        <input type="range" id="wicketsSlider" min="1" max="10" value="5" class="w-full">
+                    </div>
+                    <div class="flex justify-between text-xs text-gray-500 mt-1">
+                        <span>1</span>
+                        <span>10</span>
+                    </div>
+                </div>
+
+                <button id="goToTossButton" class="w-full bg-blue-600 hover:bg-blue-500 text-white font-bold py-4 rounded-xl text-lg shadow-lg transition-transform transform active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed mt-4">
+                    Next
+                </button>
+            </div>
+        </div>
+
+        <!-- Toss Screen -->
+        <div id="tossScreen" class="ui-container p-8 rounded-3xl text-center hidden min-h-[40vh] flex flex-col justify-center">
+            <h2 class="text-3xl font-bold text-white mb-2">Coin Toss</h2>
+            <p id="tossPrompt" class="text-xl text-gray-300 mb-8">Player 1, call it!</p>
+            <div class="grid grid-cols-2 gap-6">
+                <button id="tossHeads" class="bg-yellow-500 hover:bg-yellow-400 text-yellow-900 font-black py-6 px-4 rounded-2xl text-xl shadow-lg transition transform hover:-translate-y-1">
+                    HEADS
+                </button>
+                <button id="tossTails" class="bg-gray-300 hover:bg-white text-gray-900 font-black py-6 px-4 rounded-2xl text-xl shadow-lg transition transform hover:-translate-y-1">
+                    TAILS
+                </button>
+            </div>
+        </div>
+
+        <!-- Toss Result/Choice Screen -->
+        <div id="tossChoiceScreen" class="ui-container p-8 rounded-3xl text-center hidden min-h-[40vh] flex flex-col justify-center">
+            <h2 id="tossResultText" class="text-2xl font-bold text-white mb-6 leading-relaxed"></h2>
+            <div id="tossChoiceSection">
+                <p id="tossChoicePrompt" class="text-lg text-gray-300 mb-6"></p>
+                <div id="tossChoiceButtons" class="grid grid-cols-2 gap-6">
+                    <button data-choice="bat" class="bg-green-600 hover:bg-green-500 text-white font-bold py-4 rounded-xl text-lg shadow-lg transition">
+                        BAT
+                    </button>
+                    <button data-choice="bowl" class="bg-blue-600 hover:bg-blue-500 text-white font-bold py-4 rounded-xl text-lg shadow-lg transition">
+                        BOWL
+                    </button>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Main Game Screen -->
+        <div id="gameScreen" class="ui-container rounded-2xl overflow-hidden hidden flex flex-col h-full">
+            <!-- Header / Scoreboard -->
+            <header class="p-4 md:p-6 bg-black/20">
+                <!-- Batting Team Info -->
+                <div class="flex justify-between items-end mb-2">
+                    <span id="battingTeamName" class="text-xl md:text-3xl font-bold truncate max-w-[60%]">Player 1</span>
+                    <span id="score" class="text-4xl md:text-5xl font-black tracking-tight leading-none text-blue-400">0/0</span>
+                </div>
+                <!-- Overs & Super Over Banner -->
+                <div class="flex justify-between items-center mb-4 border-b border-white/10 pb-2">
+                    <span id="overs" class="text-sm md:text-base text-gray-300 font-mono tracking-wide">(0.0 / 10.0)</span>
+                    <span id="superOverBanner" class="hidden text-xs font-bold bg-red-600 text-white px-2 py-1 rounded uppercase tracking-wide shadow-red-glow">Super Over</span>
+                </div>
+                
+                <!-- Dynamic Stats Block -->
+                <div id="statsBlock" class="bg-black/20 p-3 rounded-xl">
+                    <!-- First Innings Stats -->
+                    <div id="firstInningsStats" class="flex justify-around text-center divide-x divide-white/10">
+                        <div class="px-2 w-1/2">
+                            <span class="text-[10px] md:text-xs text-gray-400 uppercase tracking-widest block mb-1">Run Rate</span>
+                            <span id="crr" class="block text-lg md:text-xl font-bold text-white">0.00</span>
+                        </div>
+                        <div class="px-2 w-1/2">
+                            <span class="text-[10px] md:text-xs text-gray-400 uppercase tracking-widest block mb-1">Proj. Score</span>
+                            <span id="projectedScore" class="block text-lg md:text-xl font-bold text-green-400">0</span>
+                        </div>
+                    </div>
+                    <!-- Chase Stats -->
+                    <div id="chaseStats" class="hidden text-center">
+                        <div class="flex justify-between mb-2 text-left">
+                            <div>
+                                <span class="text-[10px] text-gray-400 uppercase block">Target</span>
+                                <span id="target" class="text-xl font-bold text-yellow-400">0</span>
+                            </div>
+                            <div class="text-right">
+                                <span class="text-[10px] text-gray-400 uppercase block">Req. Rate</span>
+                                <span id="rrr" class="text-xl font-bold text-red-400">0.00</span>
+                            </div>
+                        </div>
+                        <div class="bg-white/5 rounded p-2">
+                            <span id="chaseInfo" class="text-sm text-white font-medium block">Need 0 runs in 0 balls</span>
+                        </div>
+                    </div>
+                </div>
+            </header>
+
+            <!-- Game Arena -->
+            <main class="p-4 md:p-6 flex-grow flex flex-col space-y-4 bg-gradient-to-b from-transparent to-black/40">
+                <div id="lastBallDisplay" class="flex-grow min-h-[120px] flex items-center justify-center text-center rounded-2xl bg-black/20 border border-white/5 backdrop-blur-sm relative overflow-hidden">
+                    <span id="lastBallOutcome" class="text-7xl md:text-9xl font-black text-white z-10 relative drop-shadow-lg"></span>
+                    <!-- Decorative background element for outcome -->
+                    <div class="absolute inset-0 bg-gradient-to-t from-white/5 to-transparent pointer-events-none"></div>
+                </div>
+
+                <div class="text-center py-2">
+                    <button id="spinButton" class="w-full bg-gradient-to-b from-green-500 to-green-600 hover:from-green-400 hover:to-green-500 text-white font-bold py-5 rounded-2xl text-2xl shadow-lg shadow-green-900/50 transition-all transform active:scale-[0.98] disabled:opacity-50 disabled:grayscale disabled:cursor-not-allowed border-t border-green-400">
+                        BOWL
+                    </button>
+                </div>
+
+                <!-- Commentary -->
+                <div class="flex-shrink-0">
+                    <h3 class="text-xs font-bold text-gray-400 uppercase tracking-widest mb-2 px-1">Commentary</h3>
+                    <div id="commentaryBox" class="h-32 md:h-40 bg-black/30 text-gray-200 rounded-xl p-3 overflow-y-auto text-sm border border-white/10 space-y-2 font-medium">
+                    </div>
+                </div>
+            </main>
+        </div>
+
+        <!-- Game Over Modal -->
+        <div id="gameOverModal" class="fixed inset-0 bg-black/90 backdrop-blur-md flex items-center justify-center p-4 hidden z-50">
+            <div class="ui-container p-6 md:p-8 rounded-3xl text-center w-full max-w-md border border-white/20">
+                <h2 class="text-3xl md:text-4xl font-black text-white mb-6 tracking-tight">Game Over!</h2>
+                
+                <!-- Match Summary -->
+                <div id="matchSummary" class="text-left space-y-3 mb-8 bg-black/20 p-4 rounded-xl border border-white/5">
+                    <!-- P1 Summary -->
+                    <div class="flex justify-between items-center border-b border-white/10 pb-2">
+                        <h4 id="p1SummaryName" class="font-bold text-gray-300">Player 1</h4>
+                        <p id="p1SummaryScore" class="text-white font-mono font-bold">0/0 (0.0)</p>
+                    </div>
+                    <!-- P2 Summary -->
+                    <div class="flex justify-between items-center pt-1">
+                        <h4 id="p2SummaryName" class="font-bold text-gray-300">Player 2</h4>
+                        <p id="p2SummaryScore" class="text-white font-mono font-bold">0/0 (0.0)</p>
+                    </div>
+                    <!-- Super Over Summary -->
+                    <div id="superOverSummary" class="hidden mt-3 bg-red-500/20 border border-red-500/30 p-3 rounded-lg">
+                        <h4 class="font-bold text-xs text-red-300 uppercase mb-2 text-center">Super Over</h4>
+                        <div class="flex justify-between text-sm">
+                            <p id="p1SuperOver" class="text-white">P1: 0/0</p>
+                            <p id="p2SuperOver" class="text-white">P2: 0/0</p>
+                        </div>
+                    </div>
+                </div>
+
+                <p id="gameResult" class="text-xl md:text-2xl font-bold text-yellow-400 mb-8 leading-tight"></p>
+                
+                <button id="playAgainButton" class="w-full bg-blue-600 hover:bg-blue-500 text-white font-bold py-4 rounded-xl text-lg shadow-lg transition">
+                    Play Again
+                </button>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- Watermark -->
+    <footer class="fixed bottom-2 right-2 text-[10px] text-white/30 pointer-events-none">
+        made by Shaan Mohammad R.
+    </footer>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            // --- DOM Elements ---
+            const homeScreen = document.getElementById('homeScreen');
+            const setupModal = document.getElementById('setupModal');
+            const gameScreen = document.getElementById('gameScreen');
+            const gameOverModal = document.getElementById('gameOverModal');
+            const tossScreen = document.getElementById('tossScreen');
+            const tossChoiceScreen = document.getElementById('tossChoiceScreen');
+            const tossChoiceSection = document.getElementById('tossChoiceSection');
+            const superOverModal = document.getElementById('superOverModal');
+            
+            const startGameButton = document.getElementById('startGameButton');
+            const playerNameInputs = document.getElementById('playerNameInputs');
+            const player1NameLabel = document.getElementById('player1NameLabel');
+            const player1NameInput = document.getElementById('player1NameInput');
+            const player2NameLabel = document.getElementById('player2NameLabel');
+            const player2NameInput = document.getElementById('player2NameInput');
+            const tossPrompt = document.getElementById('tossPrompt');
+            const wicketsSlider = document.getElementById('wicketsSlider');
+            const wicketsValue = document.getElementById('wicketsValue');
+
+            const gameModeButtons = document.querySelectorAll('.game-mode-btn');
+            const oversButtons = document.querySelectorAll('.overs-btn');
+            const goToTossButton = document.getElementById('goToTossButton');
+            const tossHeads = document.getElementById('tossHeads');
+            const tossTails = document.getElementById('tossTails');
+            const tossResultText = document.getElementById('tossResultText');
+            const tossChoicePrompt = document.getElementById('tossChoicePrompt');
+            const tossChoiceButtons = document.getElementById('tossChoiceButtons');
+            
+            const spinButton = document.getElementById('spinButton');
+            const playAgainButton = document.getElementById('playAgainButton');
+
+            const battingTeamName = document.getElementById('battingTeamName');
+            const scoreEl = document.getElementById('score');
+            const oversEl = document.getElementById('overs');
+            
+            // Modern Scoreboard Elements
+            const firstInningsStats = document.getElementById('firstInningsStats');
+            const chaseStats = document.getElementById('chaseStats');
+            const crrEl = document.getElementById('crr');
+            const projectedScoreEl = document.getElementById('projectedScore');
+            const targetEl = document.getElementById('target');
+            const rrrEl = document.getElementById('rrr');
+            const chaseInfo = document.getElementById('chaseInfo');
+            const superOverBanner = document.getElementById('superOverBanner');
+            
+            const lastBallDisplay = document.getElementById('lastBallDisplay');
+            const lastBallOutcome = document.getElementById('lastBallOutcome');
+            const commentaryBox = document.getElementById('commentaryBox');
+            
+            // Summary Elements
+            const p1SummaryName = document.getElementById('p1SummaryName');
+            const p1SummaryScore = document.getElementById('p1SummaryScore');
+            const p2SummaryName = document.getElementById('p2SummaryName');
+            const p2SummaryScore = document.getElementById('p2SummaryScore');
+            const superOverSummary = document.getElementById('superOverSummary');
+            const p1SuperOver = document.getElementById('p1SuperOver');
+            const p2SuperOver = document.getElementById('p2SuperOver');
+            const gameResult = document.getElementById('gameResult');
+
+            // --- Game State ---
+            let gameState = {};
+            let aiSimulationTimer = null;
+
+            // --- Game Settings ---
+            let selectedMode = 'vsAI'; // Default
+            let selectedOvers = 2; // Default
+            let selectedWickets = 5;
+            const AI_SIM_SPEED = 1200; 
+
+            const probabilityTable = [
+                { outcome: "0", weight: 25 }, { outcome: "1", weight: 20 },
+                { outcome: "2", weight: 10 }, { outcome: "3", weight: 2 },
+                { outcome: "4", weight: 15 }, { outcome: "6", weight: 8 },
+                { outcome: "WICKET", weight: 8 }, { outcome: "WD", weight: 6 },
+                { outcome: "NB", weight: 6 }
+            ];
+
+            let weightedOutcomes = [];
+            probabilityTable.forEach(item => {
+                for (let i = 0; i < item.weight; i++) {
+                    weightedOutcomes.push(item.outcome);
+                }
+            });
+
+            // --- Event Listeners ---
+            function hideAllScreens() {
+                homeScreen.classList.add('hidden');
+                setupModal.classList.add('hidden');
+                gameScreen.classList.add('hidden');
+                gameOverModal.classList.add('hidden');
+                tossScreen.classList.add('hidden');
+                tossChoiceScreen.classList.add('hidden');
+                if(superOverModal) superOverModal.classList.add('hidden');
+            }
+
+            // Selection Button Logic
+            function handleSelection(button, group, selectedClass, defaultClass) {
+                group.forEach(btn => {
+                    btn.className = `game-mode-btn setting-btn ${defaultClass}`;
+                });
+                button.className = `game-mode-btn setting-btn ${selectedClass}`;
+            }
+            
+            const btnSelectedClass = "bg-blue-600 text-white border-transparent shadow-lg ring-2 ring-blue-400";
+            const btnDefaultClass = "bg-white/10 hover:bg-white/20 text-gray-200 border-white/10";
+
+            startGameButton.addEventListener('click', () => {
+                hideAllScreens();
+                setupModal.classList.remove('hidden');
+                // Init defaults visually
+                handleSelection(gameModeButtons[1], gameModeButtons, btnSelectedClass, btnDefaultClass); // vsAI default
+                handleSelection(oversButtons[0], oversButtons, btnSelectedClass, btnDefaultClass); // 2 overs default
+                playerNameInputs.classList.remove('hidden'); // Show inputs
+                player1NameLabel.textContent = "Your Name (Optional)";
+                player2NameLabel.parentElement.classList.add('hidden');
+            });
+
+            gameModeButtons.forEach(btn => {
+                btn.addEventListener('click', () => {
+                    handleSelection(btn, gameModeButtons, btnSelectedClass, btnDefaultClass);
+                    selectedMode = btn.dataset.mode;
+                    
+                    playerNameInputs.classList.remove('hidden');
+                    if (selectedMode === 'pvp') {
+                        player1NameLabel.textContent = "Player 1";
+                        player1NameInput.placeholder = "Name";
+                        player2NameLabel.parentElement.classList.remove('hidden');
+                    } else { // vsAI
+                        player1NameLabel.textContent = "Your Name (Optional)";
+                        player1NameInput.placeholder = "You";
+                        player2NameLabel.parentElement.classList.add('hidden');
+                    }
+                    checkSetup();
+                });
+            });
+
+            oversButtons.forEach(btn => {
+                btn.addEventListener('click', () => {
+                    handleSelection(btn, oversButtons, btnSelectedClass, btnDefaultClass);
+                    selectedOvers = parseInt(btn.dataset.overs);
+                    checkSetup();
+                });
+            });
+
+            wicketsSlider.addEventListener('input', (e) => {
+                selectedWickets = parseInt(e.target.value);
+                wicketsValue.textContent = selectedWickets;
+                checkSetup();
+            });
+            
+            function checkSetup() {
+                goToTossButton.disabled = !(selectedMode && selectedOvers > 0 && selectedWickets > 0);
+            }
+            
+            goToTossButton.addEventListener('click', () => {
+                hideAllScreens();
+                const p1Name = (player1NameInput.value.trim() || (selectedMode === 'vsAI' ? 'You' : 'Player 1'));
+                tossPrompt.textContent = `${p1Name}, call it!`;
+                tossScreen.classList.remove('hidden');
+            });
+
+            tossHeads.addEventListener('click', () => handleToss('Heads'));
+            tossTails.addEventListener('click', () => handleToss('Tails'));
+
+            tossChoiceButtons.addEventListener('click', (e) => {
+                if (e.target.dataset.choice) {
+                    handleTossChoice(e.target.dataset.choice);
+                }
+            });
+
+            spinButton.addEventListener('click', () => {
+                handleSpin();
+            });
+            
+            playAgainButton.addEventListener('click', resetGameState);
+
+            // --- Game Logic ---
+
+            function resetGameState() {
+                hideAllScreens();
+                homeScreen.classList.remove('hidden');
+
+                selectedMode = 'vsAI';
+                selectedOvers = 2;
+                selectedWickets = 5;
+                wicketsSlider.value = 5;
+                wicketsValue.textContent = 5;
+                player1NameInput.value = '';
+                player2NameInput.value = '';
+                
+                if (aiSimulationTimer) clearTimeout(aiSimulationTimer);
+
+                commentaryBox.innerHTML = '';
+                lastBallOutcome.textContent = '';
+                superOverBanner.classList.add('hidden');
+                superOverSummary.classList.add('hidden');
+            }
+
+            function initGame() {
+                commentaryBox.innerHTML = '';
+                
+                const p1Name = (player1NameInput.value.trim() || (selectedMode === 'vsAI' ? 'You' : 'Player 1'));
+                const p2Name = selectedMode === 'pvp' ? (player2NameInput.value.trim() || 'Player 2') : 'AI';
+
+                gameState = {
+                    mode: selectedMode,
+                    totalOvers: selectedOvers,
+                    maxWickets: selectedWickets,
+                    maxBalls: selectedOvers * 6,
+                    innings: 1,
+                    isGameOver: false,
+                    isSuperOver: false,
+                    battingTeam: '', 
+                    bowlingTeam: '',
+                    tossWinner: '', 
+                    player1: { name: p1Name, score: 0, wickets: 0, balls: 0, isBatting: false, superOver: { score: 0, wickets: 0, balls: 0 } },
+                    player2: { name: p2Name, score: 0, wickets: 0, balls: 0, isBatting: false, superOver: { score: 0, wickets: 0, balls: 0 } },
+                    target: 0,
+                    commentary: []
+                };
+            }
+
+            function handleToss(userCall) {
+                const coin = Math.random() < 0.5 ? 'Heads' : 'Tails';
+                hideAllScreens();
+                tossChoiceScreen.classList.remove('hidden');
+                
+                initGame();
+                const userWon = userCall === coin;
+                const p1 = gameState.player1;
+                const p2 = gameState.player2;
+
+                if (userWon) {
+                    gameState.tossWinner = p1.name;
+                    tossResultText.textContent = `${p1.name} won!`;
+                    tossChoicePrompt.textContent = 'What do you choose?';
+                    tossChoiceSection.classList.remove('hidden');
+                } else {
+                    gameState.tossWinner = p2.name;
+                    tossResultText.textContent = `${p2.name} won!`;
+                    
+                    if (gameState.mode === 'vsAI') {
+                        tossChoiceSection.classList.add('hidden');
+                        tossChoicePrompt.textContent = `AI chose to Bowl first.`;
+                        setTimeout(() => handleTossChoice('bat'), 2000); 
+                    } else { 
+                        tossChoiceSection.classList.remove('hidden');
+                        tossChoicePrompt.textContent = `${p2.name}, choose!`;
+                    }
+                }
+            }
+        
+            function handleTossChoice(choice) {
+                let p1BatFirst;
+                if (gameState.tossWinner === gameState.player1.name) {
+                    p1BatFirst = (choice === 'bat');
+                } else { // P2 won toss
+                    p1BatFirst = (choice === 'bowl'); 
+                }
+
+                if (p1BatFirst) {
+                    gameState.battingTeam = gameState.player1.name;
+                    gameState.bowlingTeam = gameState.player2.name;
+                    gameState.player1.isBatting = true;
+                    gameState.player2.isBatting = false;
+                } else {
+                    gameState.battingTeam = gameState.player2.name;
+                    gameState.bowlingTeam = gameState.player1.name;
+                    gameState.player1.isBatting = false;
+                    gameState.player2.isBatting = true;
+                }
+                startMatch();
+            }
+
+            function startMatch() {
+                hideAllScreens();
+                addCommentary(`Match Started! ${gameState.battingTeam} bats.`);
+                gameScreen.classList.remove('hidden');
+
+                if (gameState.battingTeam === gameState.player1.name) {
+                    spinButton.disabled = false;
+                    spinButton.textContent = "BOWL";
+                    lastBallOutcome.textContent = "";
+                } else { // P2 (or AI) bats first
+                    if (gameState.mode === 'vsAI') {
+                        spinButton.disabled = true;
+                        spinButton.textContent = "AI Batting...";
+                        lastBallOutcome.textContent = "";
+                        aiSimulationTimer = setTimeout(runAIInnings, AI_SIM_SPEED);
+                    } else { // PvP, P2 bats
+                        spinButton.disabled = false;
+                        spinButton.textContent = `${gameState.player2.name} Bowl`;
+                        lastBallOutcome.textContent = "";
+                    }
+                }
+                updateUI();
+            }
+
+            function handleSpin() {
+                const batter = getCurrentBatter();
+                const outcome = getBallOutcome();
+                processBall(outcome, batter);
+                updateUI();
+                checkGameStatus(batter);
+            }
+
+            function getBallOutcome() {
+                const randIndex = Math.floor(Math.random() * weightedOutcomes.length);
+                return weightedOutcomes[randIndex];
+            }
+            
+            function getCurrentBatter() {
+                if(gameState.isSuperOver) {
+                    return gameState.player1.isBatting ? gameState.player1.superOver : gameState.player2.superOver;
+                }
+                return gameState.player1.isBatting ? gameState.player1 : gameState.player2;
+            }
+
+            function processBall(outcome, batter) {
+                let isLegalDelivery = true;
+                let outcomeText = '';
+                let soundType = '';
+                
+                lastBallDisplay.classList.remove('shake-anim', 'pulse-boundary-anim');
+
+                // FIX: Increment ball count BEFORE generating commentary
+                if (outcome !== "WD" && outcome !== "NB") {
+                    batter.balls++;
+                    isLegalDelivery = true;
+                } else {
+                    isLegalDelivery = false;
+                }
+
+                switch (outcome) {
+                    case "WD":
+                    case "NB":
+                        batter.score++;
+                        // isLegalDelivery is already handled above
+                        addCommentary(`${outcome}! +1 Run.`);
+                        outcomeText = outcome;
+                        break;
+                    case "WICKET":
+                        batter.wickets++;
+                        addCommentary(`WICKET! Gone!`);
+                        outcomeText = "OUT";
+                        soundType = 'wicket';
+                        lastBallDisplay.classList.add('shake-anim');
+                        break;
+                    case "4":
+                        batter.score += 4;
+                        addCommentary(`FOUR Runs!`);
+                        outcomeText = "4";
+                        soundType = 'bat'; // Added sound
+                        lastBallDisplay.classList.add('pulse-boundary-anim');
+                        break;
+                    case "6":
+                        batter.score += 6;
+                        addCommentary(`SIX Runs! Huge!`);
+                        outcomeText = "6";
+                        soundType = 'bat'; // Added sound
+                        lastBallDisplay.classList.add('pulse-boundary-anim');
+                        break;
+                    default: // 0, 1, 2, 3
+                        const runs = parseInt(outcome);
+                        batter.score += runs;
+                        addCommentary(runs === 0 ? `Dot ball.` : `${runs} Run${runs > 1 ? 's' : ''}.`);
+                        outcomeText = runs;
+                        if(runs > 0) soundType = 'bat';
+                        break;
+                }
+                
+                /* Removed late increment
+                if (isLegalDelivery) {
+                    batter.balls++;
+                }
+                */
+                
+                lastBallOutcome.textContent = outcomeText;
+                
+                // Play sound logic is removed in this version as per previous request, 
+                // but kept the variables in case you want it back. 
+                // The 'playAudio' calls are harmless if audio is stripped.
+
+                scoreEl.classList.add('pulse-score-anim');
+                setTimeout(() => scoreEl.classList.remove('pulse-score-anim'), 300);
+            }
+
+            function runAIInnings() {
+                if (gameState.isGameOver) return;
+
+                const batter = getCurrentBatter(); // AI is always P2
+                
+                const target = gameState.isSuperOver ? (gameState.player1.superOver.score + 1) : gameState.target;
+                const maxBalls = gameState.isSuperOver ? 6 : gameState.maxBalls;
+                const maxWickets = gameState.isSuperOver ? 2 : gameState.maxWickets;
+
+                // Check win condition
+                if (gameState.innings === 2 && batter.score >= target) {
+                    updateUI();
+                    endGame();
+                    return;
+                }
+                
+                // Check inning end
+                const inningsOver = batter.wickets === maxWickets || batter.balls === maxBalls;
+                if (inningsOver) {
+                    if (gameState.isSuperOver) {
+                        endGame();
+                    } else if (gameState.innings === 1) {
+                        startInnings2();
+                    } else {
+                        endGame();
+                    }
+                    return;
+                }
+
+                const outcome = getBallOutcome();
+                processBall(outcome, batter);
+                updateUI();
+                
+                aiSimulationTimer = setTimeout(runAIInnings, AI_SIM_SPEED);
+            }
+
+
+            function checkGameStatus(batter) {
+                if (gameState.isGameOver) return;
+                
+                // Determine target
+                let target;
+                if (gameState.isSuperOver) {
+                    target = gameState.target; 
+                } else {
+                    target = gameState.target;
+                }
+                
+                const maxBalls = gameState.isSuperOver ? 6 : gameState.maxBalls;
+                const maxWickets = gameState.isSuperOver ? 2 : gameState.maxWickets;
+
+                // Check Chase Win
+                if (gameState.innings === 2 && batter.score >= target) {
+                    endGame();
+                    return;
+                }
+                
+                // Check End of Innings
+                const inningsOver = batter.wickets === maxWickets || batter.balls === maxBalls;
+                if (inningsOver) {
+                    if (gameState.isSuperOver) {
+                        if (gameState.player1.isBatting && gameState.mode === 'vsAI') {
+                             // Human P1 chased in SO and failed (overs/wickets done)
+                             endGame();
+                        } else if (gameState.battingTeam === gameState.player1.name) { 
+                            // P1 batted first in SO
+                            startSuperOverInnings2();
+                        } else { 
+                            // P2 batted first in SO
+                            startSuperOverInnings2();
+                        }
+                    } else if (gameState.innings === 1) {
+                        startInnings2();
+                    } else {
+                        endGame();
+                    }
+                }
+            }
+
+            function startInnings2() {
+                gameState.innings = 2;
+                const firstInningsBatter = gameState.player1.isBatting ? gameState.player1 : gameState.player2;
+                gameState.target = firstInningsBatter.score + 1;
+                
+                // Swap roles
+                gameState.player1.isBatting = !gameState.player1.isBatting;
+                gameState.player2.isBatting = !gameState.player2.isBatting;
+                
+                const newBattingTeam = gameState.player1.isBatting ? gameState.player1.name : gameState.player2.name;
+                gameState.battingTeam = newBattingTeam;
+                
+                addCommentary(`End of Innings. Target: ${gameState.target}`);
+                
+                hideAllScreens();
+                gameScreen.classList.remove('hidden');
+
+                // AI is always P2. If P2 is batting, AI plays.
+                if (gameState.player2.isBatting && gameState.mode === 'vsAI') {
+                    spinButton.disabled = true;
+                    spinButton.textContent = "AI Chasing...";
+                    aiSimulationTimer = setTimeout(runAIInnings, AI_SIM_SPEED);
+                } else { 
+                    spinButton.disabled = false; 
+                    spinButton.textContent = "CHASE";
+                }
+                updateUI();
+            }
+
+            function startSuperOver() {
+                addCommentary("--- MATCH TIED! SUPER OVER! ---");
+                gameState.isSuperOver = true;
+                gameState.innings = 1; 
+                superOverBanner.classList.remove('hidden');
+
+                // Logic: Team that batted SECOND in main match bats FIRST in Super Over.
+                // If p1 was batting at end of game (chasing), p1 bats first.
+                const p1Chased = gameState.player1.isBatting;
+                
+                if (p1Chased) {
+                    gameState.player1.isBatting = true;
+                    gameState.player2.isBatting = false;
+                    gameState.battingTeam = gameState.player1.name;
+                    
+                    if(gameState.mode === 'vsAI') {
+                        spinButton.disabled = false;
+                        spinButton.textContent = "BOWL (SO)";
+                    } else {
+                        spinButton.disabled = false;
+                        spinButton.textContent = `${gameState.player1.name} BOWL`;
+                    }
+                } else {
+                    gameState.player1.isBatting = false;
+                    gameState.player2.isBatting = true;
+                    gameState.battingTeam = gameState.player2.name;
+
+                    if(gameState.mode === 'vsAI') {
+                        spinButton.disabled = true;
+                        spinButton.textContent = "AI Batting SO...";
+                        aiSimulationTimer = setTimeout(runAIInnings, AI_SIM_SPEED);
+                    } else {
+                        spinButton.disabled = false;
+                        spinButton.textContent = `${gameState.player2.name} BOWL`;
+                    }
+                }
+                
+                // Init scores
+                gameState.player1.superOver.score = 0;
+                gameState.player1.superOver.wickets = 0;
+                gameState.player1.superOver.balls = 0;
+                gameState.player2.superOver.score = 0;
+                gameState.player2.superOver.wickets = 0;
+                gameState.player2.superOver.balls = 0;
+                
+                updateUI();
+            }
+
+            function startSuperOverInnings2() {
+                gameState.innings = 2;
+                const firstBatter = gameState.player1.isBatting ? gameState.player1 : gameState.player2;
+                const firstBatterSO = firstBatter.superOver;
+                
+                // Swap roles
+                gameState.player1.isBatting = !gameState.player1.isBatting;
+                gameState.player2.isBatting = !gameState.player2.isBatting;
+                const newBattingTeam = gameState.player1.isBatting ? gameState.player1.name : gameState.player2.name;
+                gameState.battingTeam = newBattingTeam;
+
+                gameState.target = firstBatterSO.score + 1;
+                addCommentary(`SO Target: ${gameState.target}`);
+                
+                if (gameState.player2.isBatting && gameState.mode === 'vsAI') {
+                    spinButton.disabled = true;
+                    spinButton.textContent = "AI Chasing SO...";
+                    aiSimulationTimer = setTimeout(runAIInnings, AI_SIM_SPEED);
+                } else {
+                    spinButton.disabled = false;
+                    spinButton.textContent = "CHASE (SO)";
+                }
+                updateUI();
+            }
+
+            function endGame() {
+                if (gameState.isGameOver) return;
+                gameState.isGameOver = true;
+                spinButton.disabled = true;
+                if (aiSimulationTimer) clearTimeout(aiSimulationTimer);
+
+                let resultText = "";
+                const p1 = gameState.player1;
+                const p2 = gameState.player2;
+
+                if (gameState.isSuperOver) {
+                    // Super Over Result
+                    if (p1.superOver.score > p2.superOver.score) {
+                        resultText = `${p1.name} wins Super Over!`;
+                    } else if (p2.superOver.score > p1.superOver.score) {
+                        resultText = `${p2.name} wins Super Over!`;
+                    } else {
+                        resultText = "Match Tied (Super Over Tied)!";
+                    }
+                    // Show super over scores
+                    superOverSummary.classList.remove('hidden');
+                    p1SuperOver.textContent = `${p1.name}: ${p1.superOver.score}/${p1.superOver.wickets}`;
+                    p2SuperOver.textContent = `${p2.name}: ${p2.superOver.score}/${p2.superOver.wickets}`;
+
+                } else if (p1.score === p2.score) {
+                    // Tie -> Super Over
+                    setTimeout(startSuperOver, 1500);
+                    gameState.isGameOver = false; 
+                    return; 
+                
+                } else if (gameState.innings === 2) {
+                    const chaser = p1.isBatting ? p1 : p2;
+                    const firstBatter = p1.isBatting ? p2 : p1;
+                    
+                    if (chaser.score >= gameState.target) {
+                        const wicketsLeft = gameState.maxWickets - chaser.wickets;
+                        resultText = `${chaser.name} wins by ${wicketsLeft} wicket${wicketsLeft !== 1 ? 's' : ''}!`;
+                    } else {
+                        const runDiff = firstBatter.score - chaser.score;
+                        resultText = `${firstBatter.name} wins by ${runDiff} run${runDiff !== 1 ? 's' : ''}!`;
+                    }
+                } else {
+                    // Fallback
+                    resultText = p1.score > p2.score ? `${p1.name} wins!` : `${p2.name} wins!`;
+                }
+
+                gameResult.textContent = resultText;
+                addCommentary(`Game Over! ${resultText}`);
+                
+                // Populate Main Match Summary
+                p1SummaryName.textContent = p1.name;
+                p1SummaryScore.textContent = `${p1.score}/${p1.wickets}`;
+                p2SummaryName.textContent = p2.name;
+                p2SummaryScore.textContent = `${p2.score}/${p2.wickets}`;
+                
+                setTimeout(() => {
+                    hideAllScreens();
+                    gameOverModal.classList.remove('hidden');
+                }, 2000);
+            }
+
+            function addCommentary(text) {
+                gameState.commentary.push(text);
+                const p = document.createElement('p');
+                // Use getOverBallString safely
+                const ovStr = getOverBallString() || "";
+                p.innerHTML = `<span class="text-green-400 font-bold mr-2">${ovStr}</span> ${text}`;
+                commentaryBox.prepend(p);
+            }
+            
+            function getOverBallString() {
+                const batter = getCurrentBatter();
+                if (!batter || typeof batter.balls === 'undefined') return "";
+                
+                if (gameState.isSuperOver) {
+                    return `SO 0.${batter.balls}`;
+                }
+                const overs = Math.floor(batter.balls / 6);
+                const balls = batter.balls % 6;
+                return `${overs}.${balls}`;
+            }
+
+            function updateUI() {
+                const batter = getCurrentBatter();
+                if (!batter) return;
+                
+                const stats = gameState.isSuperOver ? batter : batter; // Already resolved
+                const maxBalls = gameState.isSuperOver ? 6 : gameState.maxBalls;
+                const maxWickets = gameState.isSuperOver ? 2 : gameState.maxWickets;
+                const totalOvers = gameState.isSuperOver ? 1 : gameState.totalOvers;
+                
+                // Main Score
+                battingTeamName.textContent = gameState.battingTeam;
+                scoreEl.textContent = `${stats.score}/${stats.wickets}`;
+                
+                const overs = Math.floor(stats.balls / 6);
+                const balls = stats.balls % 6;
+                oversEl.textContent = `(${overs}.${balls} / ${totalOvers})`;
+
+                // CRR
+                const oversBowled = stats.balls / 6;
+                const crr = (oversBowled > 0) ? (stats.score / oversBowled) : 0;
+                crrEl.textContent = crr.toFixed(2);
+
+                // Stats Display Logic
+                if (gameState.innings === 1) {
+                    firstInningsStats.classList.remove('hidden');
+                    chaseStats.classList.add('hidden');
+                    const proj = oversBowled > 0 ? Math.floor(crr * totalOvers) : 0;
+                    projectedScoreEl.textContent = proj;
+                } else {
+                    firstInningsStats.classList.add('hidden');
+                    chaseStats.classList.remove('hidden');
+                    
+                    const target = gameState.target;
+                    const ballsRemaining = maxBalls - stats.balls;
+                    const runsNeeded = target - stats.score;
+                    
+                    targetEl.textContent = target;
+                    
+                    let rrr = 0;
+                    if (runsNeeded > 0 && ballsRemaining > 0) {
+                        rrr = (runsNeeded / ballsRemaining) * 6;
+                        rrrEl.textContent = rrr.toFixed(2);
+                        chaseInfo.textContent = `Need ${runsNeeded} in ${ballsRemaining}`;
+                    } else if (runsNeeded <= 0) {
+                        rrrEl.textContent = "-";
+                        chaseInfo.textContent = "Target Reached";
+                    } else {
+                        rrrEl.textContent = "-";
+                        chaseInfo.textContent = "Innings Over";
+                    }
+                }
+            }
+
+            // Initial setup
+            checkSetup();
+        }); // End of DOMContentLoaded
+    </script>
+</body>
+</html>
